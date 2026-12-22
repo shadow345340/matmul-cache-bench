@@ -3,7 +3,7 @@
 MIT-licensed C++17 single-header library and console benchmark for row-major `float32` matrix multiplication.
 
 ## Download (Windows x64)
-Get the standalone executable from the [v0.2 release page](https://github.com "matmul-cache-bench v0.2 release"); it runs without extra runtime DLLs.
+Get the standalone executable from the [v0.2 release page](https://github.com/shadow345340/matmul-cache-bench/releases/tag/v0.2); it runs without extra runtime DLLs.
 
 ## Build and Run
 
