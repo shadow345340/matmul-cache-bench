@@ -1,12 +1,22 @@
+// Copyright (c) 2026 shadow345340 (MIT License)
+
 // HEADERS
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <iomanip>
 #include <iostream>
+#include <string>
 #include <vector>
 
 #include "../include/matmul.hpp"
+
+struct BenchResult {
+    const char* name;
+    double ms;
+    double speedup;
+    float err;
+};
 
 // BASELINE: i-j-k (strides by N floats when reading B)
 void matmul_ijk(const float* A, const float* B, float* C, int N) {
@@ -90,6 +100,36 @@ float max_error(const std::vector<float>& ref, const std::vector<float>& out) {
     return err;
 }
 
+// ASCII BAR CHART (shorter bar = faster runtime)
+void print_ascii_report(const std::vector<BenchResult>& results, int N, int reps) {
+    double max_ms = 0.0;
+    for (const auto& r : results) {
+        max_ms = std::max(max_ms, r.ms);
+    }
+    const int bar_width = 28;
+
+    std::cout << "+----------------------------------------------------------------------+\n";
+    std::cout << "| matmul-cache-bench | N=" << N << "x" << N << " float32 | avg "
+              << reps << " runs (+1 warmup)    |\n";
+    std::cout << "+----------------------------------------------------------------------+\n";
+    std::cout << std::fixed << std::setprecision(3);
+
+    for (const auto& r : results) {
+        int filled = std::max(1, static_cast<int>(std::round((r.ms / max_ms) * bar_width)));
+        std::string bar(filled, '#');
+        bar.append(bar_width - filled, '.');
+        std::cout << "| " << std::left << std::setw(10) << r.name
+                  << " [" << bar << "] "
+                  << std::right << std::setw(8) << r.ms << " ms | "
+                  << std::setw(6) << r.speedup << "x "
+                  << (r.err < 1e-3f ? "PASS" : "FAIL") << " |\n";
+    }
+
+    std::cout << "+----------------------------------------------------------------------+\n";
+    std::cout << "| Shorter bar = faster runtime (MIT License, shadow345340)             |\n";
+    std::cout << "+----------------------------------------------------------------------+\n";
+}
+
 // MAIN
 int main() {
     const int N = 512;
@@ -105,19 +145,22 @@ int main() {
         B[i] = static_cast<float>((i % 89) - 44) * 0.01f;
     }
 
+    std::vector<BenchResult> results;
     double base = bench_ms([&] { matmul_ijk(A.data(), B.data(), C_ref.data(), N); }, reps);
-    std::cout << std::fixed << std::setprecision(3) << "N=" << N << " (avg " << reps << " runs)\n";
-    std::cout << "ijk       : " << base << " ms | 1.00x\n";
+    results.push_back({"ijk", base, 1.0, 0.0f});
 
-    auto report = [&](const char* name, auto&& fn) {
+    auto run = [&](const char* name, auto&& fn) {
         double ms = bench_ms(fn, reps);
         float err = max_error(C_ref, C_test);
-        std::cout << name << ": " << ms << " ms | " << (base / ms)
-                  << "x | err=" << err << (err < 1e-3f ? " PASS\n" : " FAIL\n");
+        results.push_back({name, ms, base / ms, err});
     };
 
-    report("ikj       ", [&] { matmul_bench::matmul_ikj(A.data(), B.data(), C_test.data(), N); });
-    report("transposed", [&] { matmul_transposed(A.data(), B.data(), C_test.data(), BT, N); });
-    report("blocked32 ", [&] { matmul_blocked(A.data(), B.data(), C_test.data(), N, 32); });
+    run("ikj", [&] { matmul_bench::matmul_ikj(A.data(), B.data(), C_test.data(), N); });
+    run("transposed", [&] { matmul_transposed(A.data(), B.data(), C_test.data(), BT, N); });
+    run("blocked32", [&] { matmul_blocked(A.data(), B.data(), C_test.data(), N, 32); });
+
+    print_ascii_report(results, N, reps);
+    std::cout << "\nPress Enter to exit...";
+    std::cin.get();
     return 0;
 }
