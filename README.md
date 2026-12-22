@@ -1,17 +1,24 @@
 # matmul-cache-bench
 
-Single-header C++17 row-major `float32` matmul (`include/matmul.hpp`) and console benchmark (`MSVC /O2 /MT`, MIT License).
+Single-header C++17 row-major float32 matrix multiplication library and console benchmark under the MIT License.
 
-## Quick Download (Windows x64)
-Grab `matmul_bench.exe` from the [v0.2 release page](https://github.com/shadow345340/matmul-cache-bench/releases/tag/v0.2) and double-click it (no extra DLLs needed).
+## Download (Windows x64)
+Grab the standalone binary from the [v0.2 release](https://github.com "matmul-cache-bench v0.2 release") and run it with no extra runtime DLLs.
 
-## Build from Source
+## Build and Run
+
+Windows (VS 2022 Developer PowerShell):
 ```powershell
 cl /nologo /O2 /MT /EHsc /std:c++17 /Iinclude src\main.cpp /Fo:build\main.obj /Fe:build\matmul_bench.exe
 .\build\matmul_bench.exe
 ```
 
-## Latest Console Output (`N = 512`, 3 runs + 1 warmup)
+Linux / macOS (GCC or Clang):
+```bash
+g++ -O3 -std=c++17 -Iinclude src/main.cpp -o matmul_bench && ./matmul_bench
+```
+
+## Console Benchmark (`N = 512`, mean of 3 runs after 1 warmup)
 ```text
 +----------------------------------------------------------------------+
 
@@ -28,18 +35,20 @@ cl /nologo /O2 /MT /EHsc /std:c++17 /Iinclude src\main.cpp /Fo:build\main.obj /F
 +----------------------------------------------------------------------+
 ```
 
-## Step-by-Step Integration
+Measured on an HP EliteBook 2560p (Intel Core i5-2520M, Windows x64) compiled with MSVC 17.14 (`/O2 /MT`). An earlier run recorded `16.596x` (`804.386 ms` vs `48.467 ms`) when the baseline took longer under load; the `7.984x` result above is the clean reference run.
 
-1. Copy `include/matmul.hpp` and `LICENSE` into your project's `third_party/matmul/` folder.
-2. Add `-Ithird_party/matmul` (GCC/Clang) or `/Ithird_party\matmul` (MSVC) to your build command.
-3. Allocate flat row-major buffers (`lhs` of `rows * inner`, `rhs` of `inner * cols`, `out` of `rows * cols`).
-4. Include `"matmul.hpp"` and call `matmul_bench::matmul_ikj(lhs, rhs, out, rows, inner, cols)`.
-5. Keep `lhs`, `rhs`, and `out` non-overlapping because the header uses `MATMUL_RESTRICT` pointers.
+### Why `ikj` beat `blocked32`
+At `512x512`, one row is only `2 KB`, so active rows already fit inside CPU cache. Splitting the inner loop into 32-element tiles added edge checks and shortened loops where MSVC auto-vectorized contiguous `MATMUL_RESTRICT` row pointers less effectively.
+
+## Integration
+1. Place the header and license file inside a vendor subfolder of your project.
+2. Pass that folder as an include directory to MSVC, GCC, or Clang.
+3. Provide separate row-major `float` buffers so restricted pointers never overlap.
 
 ```cpp
 #include "matmul.hpp"
-float lhs[6] = {1, 2, 3, 4, 5, 6};
-float rhs[6] = {7, 8, 9, 10, 11, 12};
-float out[4] = {};
-matmul_bench::matmul_ikj(lhs, rhs, out, 2, 3, 2);
+float a[4] = {2.0f, 0.0f, 1.0f, 3.0f};
+float b[4] = {1.0f, 4.0f, 0.0f, 5.0f};
+float c[4] = {};
+matmul_bench::matmul_ikj(a, b, c, 2, 2, 2);
 ```
